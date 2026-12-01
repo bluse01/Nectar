@@ -437,6 +437,8 @@ function DockPreviewTooltip({
       ref={rootRef}
       style={{ ['--pv-shift' as string]: `${shift}px` }}
       className={`preview-tooltip ${previews.length > 1 ? 'multi' : ''}`}
+      // Keep a preview click from also running the dock item's click.
+      onClick={(e) => e.stopPropagation()}
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
@@ -1132,8 +1134,8 @@ const Dock = memo(function Dock() {
 
   useLayoutEffect(() => {
     if (contextMenu && menuRef.current) {
-      const measured = menuRef.current.offsetHeight;
-      if (measured > 0 && measured !== contextMenuHeight) {
+      const measured = menuRef.current.getBoundingClientRect().height;
+      if (measured > 0 && Math.abs(measured - contextMenuHeight) > 0.5) {
         setContextMenuHeight(measured);
       }
       const measuredWidth = menuRef.current.getBoundingClientRect().width;
@@ -1172,7 +1174,7 @@ const Dock = memo(function Dock() {
 
     invoke('set_menu_open', { open, rect }).catch(() => {});
 
-  }, [contextMenu, popupOpen, pinnedApps, activeApps, activeSubmenu, scale]);
+  }, [contextMenu, contextMenuHeight, contextMenuWidth, popupOpen, pinnedApps, activeApps, activeSubmenu, scale]);
 
   const dockItems = useMemo(() => {
     const runningMap = new Map();
