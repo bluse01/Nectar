@@ -422,6 +422,7 @@
   "widgets.net": "Net",
   "clock.timer": "Timer",
   "clock.stopwatch": "Stopwatch",
+  "clock.pomodoro": "Pomodoro",
   "clock.pause": "Pause",
   "clock.start": "Start",
   "clock.reset": "Reset",

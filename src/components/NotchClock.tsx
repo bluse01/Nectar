@@ -5,12 +5,20 @@ import { formatStopwatch, parseDuration } from "../clockFormat";
 import { useT } from "../i18n";
 import { setVisibleInterval } from "../hooks/visibleInterval";
 
-type Tab = "timer" | "stopwatch";
+type Tab = "timer" | "stopwatch" | "pomodoro";
 
 const TAB_KEY = "nectar-clock-tab";
 const PRESETS = [5, 15, 25, 50];
 
-export function StopwatchReadout({ base, startedAt, precise }: { base: number; startedAt: number | null; precise: boolean }) {
+export function StopwatchReadout({
+  base,
+  startedAt,
+  precise,
+}: {
+  base: number;
+  startedAt: number | null;
+  precise: boolean;
+}) {
   const [now, setNow] = useState(() => Date.now());
 
   useEffect(() => {
@@ -19,7 +27,11 @@ export function StopwatchReadout({ base, startedAt, precise }: { base: number; s
     return () => clearInterval(id);
   }, [startedAt, precise]);
 
-  const ms = base + (startedAt === null ? 0 : Math.max(0, Math.max(now, startedAt) - startedAt));
+  const ms =
+    base +
+    (startedAt === null
+      ? 0
+      : Math.max(0, Math.max(now, startedAt) - startedAt));
   return <>{formatStopwatch(ms, precise)}</>;
 }
 
@@ -33,7 +45,8 @@ function remember(key: string, value: string) {
 
 function readTab(): Tab {
   try {
-    return localStorage.getItem(TAB_KEY) === "stopwatch" ? "stopwatch" : "timer";
+    const saved = localStorage.getItem(TAB_KEY);
+    return saved === "stopwatch" || saved === "pomodoro" ? saved : "timer";
   } catch {
     return "timer";
   }
@@ -70,12 +83,28 @@ export function NotchClock({
   const [invalid, setInvalid] = useState(false);
   const customRef = useRef<HTMLInputElement>(null);
 
-  const setKeyboardFocus = (enabled: boolean) => invoke("set_window_keyboard_focus", { enabled }).catch(() => {});
+  const setKeyboardFocus = (enabled: boolean) =>
+    invoke("set_window_keyboard_focus", { enabled }).catch(() => {});
   useEffect(() => () => void setKeyboardFocus(false), []);
 
-  const tab: Tab = savedTab === "stopwatch" && stopwatchEnabled ? "stopwatch" : timerEnabled ? "timer" : "stopwatch";
+  const tab: Tab =
+    savedTab === "pomodoro" && true
+      ? "pomodoro"
+      : savedTab === "stopwatch" && stopwatchEnabled
+        ? "stopwatch"
+        : timerEnabled
+          ? "timer"
+          : stopwatchEnabled
+            ? "stopwatch"
+            : "pomodoro";
 
   const pickTab = (next: Tab) => {
+    if (next === "pomodoro") {
+      onStartTimer(25 * 60);
+    } else if (next === "timer") {
+      onResetTimer();
+    }
+
     setSavedTab(next);
     remember(TAB_KEY, next);
   };
@@ -98,12 +127,18 @@ export function NotchClock({
     return { number: index + 1, split: total - previous };
   });
 
+  // todo: replace all trues with proper setting state
   return (
     <div className={`timer-column${solo ? " solo" : ""}`}>
       <div className="timer-section-new">
-        {timerEnabled && stopwatchEnabled && (
+        {timerEnabled && stopwatchEnabled && true && (
           <div className="clock-tabs" role="tablist">
-            <button role="tab" aria-selected={tab === "timer"} className={tab === "timer" ? "active" : ""} onClick={() => pickTab("timer")}>
+            <button
+              role="tab"
+              aria-selected={tab === "timer"}
+              className={tab === "timer" ? "active" : ""}
+              onClick={() => pickTab("timer")}
+            >
               {t("clock.timer")}
             </button>
             <button
@@ -114,13 +149,23 @@ export function NotchClock({
             >
               {t("clock.stopwatch")}
             </button>
+            <button
+              role="tab"
+              aria-selected={tab === "pomodoro"}
+              className={tab === "pomodoro" ? "active" : ""}
+              onClick={() => pickTab("pomodoro")}
+            >
+              {t("clock.pomodoro")}
+            </button>
           </div>
         )}
 
-        {tab === "timer" ? (
+        {tab === "timer" && (
           <>
             <div className="timer-display-large">
-              <span className="timer-time-large">{formatTimerTime(timerSeconds)}</span>
+              <span className="timer-time-large">
+                {formatTimerTime(timerSeconds)}
+              </span>
             </div>
 
             <div className="timer-controls-new">
@@ -134,16 +179,27 @@ export function NotchClock({
 
             <div className="timer-presets-new">
               {PRESETS.map((mins) => (
-                <button key={mins} onClick={() => onStartTimer(mins * 60)} className="preset-btn-small">
+                <button
+                  key={mins}
+                  onClick={() => onStartTimer(mins * 60)}
+                  className="preset-btn-small"
+                >
                   {mins}m
                 </button>
               ))}
             </div>
 
-            <form className={`timer-custom${invalid ? " invalid" : ""}`} onSubmit={submitCustom}>
+            <form
+              className={`timer-custom${invalid ? " invalid" : ""}`}
+              onSubmit={submitCustom}
+            >
               <input
                 ref={customRef}
-                onMouseDown={() => setKeyboardFocus(true).finally(() => customRef.current?.focus())}
+                onMouseDown={() =>
+                  setKeyboardFocus(true).finally(() =>
+                    customRef.current?.focus(),
+                  )
+                }
                 onBlur={() => setKeyboardFocus(false)}
                 value={custom}
                 onChange={(e) => {
@@ -160,11 +216,16 @@ export function NotchClock({
               </button>
             </form>
           </>
-        ) : (
+        )}
+        {tab === "stopwatch" && (
           <>
             <div className="timer-display-large">
               <span className="timer-time-large timer-time-precise">
-                <StopwatchReadout base={stopwatch.base} startedAt={stopwatch.startedAt} precise />
+                <StopwatchReadout
+                  base={stopwatch.base}
+                  startedAt={stopwatch.startedAt}
+                  precise
+                />
               </span>
             </div>
 
@@ -172,7 +233,11 @@ export function NotchClock({
               <button onClick={stopwatch.toggle} className="timer-btn primary">
                 {stopwatch.running ? t("clock.pause") : t("clock.start")}
               </button>
-              <button onClick={stopwatch.lap} className="timer-btn secondary" disabled={!stopwatch.running && stopwatch.base === 0}>
+              <button
+                onClick={stopwatch.lap}
+                className="timer-btn secondary"
+                disabled={!stopwatch.running && stopwatch.base === 0}
+              >
                 {t("clock.lap")}
               </button>
               <button onClick={stopwatch.reset} className="timer-btn secondary">
@@ -181,13 +246,33 @@ export function NotchClock({
             </div>
 
             <div className="sw-laps">
-              {recentLaps.length === 0 && <span className="sw-hint">{t("clock.laps.empty")}</span>}
+              {recentLaps.length === 0 && (
+                <span className="sw-hint">{t("clock.laps.empty")}</span>
+              )}
               {recentLaps.map((lap) => (
                 <div key={lap.number} className="sw-lap">
                   <span>{t("clock.lapNumber", { number: lap.number })}</span>
                   <span>{formatStopwatch(lap.split, true)}</span>
                 </div>
               ))}
+            </div>
+          </>
+        )}
+        {tab === "pomodoro" && (
+          <>
+            <div className="timer-display-large">
+              <span className="timer-time-large">
+                {formatTimerTime(timerSeconds)}
+              </span>
+            </div>
+
+            <div className="timer-controls-new">
+              <button onClick={onToggleTimer} className="timer-btn primary">
+                {isTimerRunning ? t("clock.pause") : t("clock.start")}
+              </button>
+              <button onClick={onResetTimer} className="timer-btn secondary">
+                {t("clock.reset")}
+              </button>
             </div>
           </>
         )}
